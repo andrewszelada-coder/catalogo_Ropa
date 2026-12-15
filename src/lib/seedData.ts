@@ -1,0 +1,88 @@
+import { Polera } from "@/types/polera";
+
+export const INITIAL_POLERAS: Omit<Polera, "id">[] = [
+  {
+    sku: "PUM-ACM-001",
+    nombre: "Polera Negra Puma AC Milan 1899",
+    marca: "Puma",
+    corte: "Regular / Clásico",
+    precio: 180,
+    costo: 110,
+    stock: 3,
+    tallas: ["M", "L", "XL"],
+    descripcion:
+      "Polera negra edición AC Milan 1899 con escudo bordado y tela de algodón suave de alta durabilidad.",
+    disponible: true,
+    fotos: [],
+  },
+  {
+    sku: "CKJ-PLT-002",
+    nombre: "Polera Negra Calvin Klein Jeans Logo Plateado",
+    marca: "Calvin Klein Jeans",
+    corte: "Boxy / Oversize",
+    precio: 220,
+    costo: 135,
+    stock: 2,
+    tallas: ["M", "L"],
+    descripcion:
+      "Polera negra Calvin Klein Jeans con estampado frontal plateado de alto relieve y caída holgada.",
+    disponible: true,
+    fotos: [],
+  },
+  {
+    sku: "CKJ-AZU-003",
+    nombre: "Polera Blanca Calvin Klein Jeans Recuadro Azul",
+    marca: "Calvin Klein Jeans",
+    corte: "Boxy / Oversize",
+    precio: 220,
+    costo: 135,
+    stock: 2,
+    tallas: ["S", "M", "L"],
+    descripcion:
+      "Polera blanca minimalista Calvin Klein Jeans con recuadro azul clásico en el pecho y algodón pesado.",
+    disponible: true,
+    fotos: [],
+  },
+  {
+    sku: "CKJ-LIM-004",
+    nombre: "Polera Celeste Calvin Klein Jeans Logo Verde Lima",
+    marca: "Calvin Klein Jeans",
+    corte: "Boxy / Oversize",
+    precio: 220,
+    costo: 135,
+    stock: 2,
+    tallas: ["M", "L"],
+    descripcion:
+      "Polera celeste urbana Calvin Klein Jeans con logo en contraste verde lima y hombros caídos.",
+    disponible: true,
+    fotos: [],
+  },
+  {
+    sku: "PUM-FRJ-005",
+    nombre: "Polera Negra Puma Franja Roja",
+    marca: "Puma",
+    corte: "Regular / Clásico",
+    precio: 160,
+    costo: 95,
+    stock: 3,
+    tallas: ["S", "M", "L"],
+    descripcion:
+      "Polera deportiva negra Puma con franja roja frontal, cómoda y transpirable para uso diario.",
+    disponible: true,
+    fotos: [],
+  },
+  {
+    sku: "PUM-VPT-006",
+    nombre: "Polera Verde Petróleo Puma Logo Central",
+    marca: "Puma",
+    corte: "Regular / Clásico",
+    precio: 160,
+    costo: 95,
+    stock: 3,
+    tallas: ["M", "L", "XL"],
+    descripcion:
+      "Polera verde petróleo Puma con logo central clásico, calce recto tradicional y tacto suave.",
+    disponible: true,
+    fotos: [],
+  },
+];

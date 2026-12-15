@@ -1,0 +1,17 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Lectura pública del catálogo para cualquier comprador
+    match /poleras/{poleraId} {
+      allow read: if true;
+      // Solo el administrador autenticado con correo y contraseña puede crear, editar o eliminar
+      allow write: if request.auth != null && request.auth.token.email != null;
+    }
+
+    // Denegar cualquier otra colección por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
