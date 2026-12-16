@@ -60,6 +60,13 @@ export function subscribeToPoleras(
 
     fetchPoleras();
 
+    const onLocalChange = () => {
+      fetchPoleras();
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener(CHANGE_EVENT, onLocalChange);
+    }
+
     const channel = client
       .channel("poleras-changes")
       .on(
@@ -73,6 +80,9 @@ export function subscribeToPoleras(
 
     return () => {
       active = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener(CHANGE_EVENT, onLocalChange);
+      }
       client.removeChannel(channel);
     };
   }
@@ -150,6 +160,9 @@ export async function createPolera(
   if (isSupabaseConfigured && supabase) {
     const { error } = await supabase.from(POLERAS_TABLE).insert(nueva);
     if (error) throw new Error(error.message);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+    }
     return id;
   }
 
@@ -172,6 +185,9 @@ export async function updatePolera(
       .eq("id", id);
 
     if (error) throw new Error(error.message);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+    }
     return;
   }
 
@@ -198,6 +214,9 @@ export async function deletePolera(polera: Polera): Promise<void> {
       .eq("id", polera.id);
 
     if (error) throw new Error(error.message);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(CHANGE_EVENT));
+    }
     return;
   }
 
