@@ -113,11 +113,20 @@ export default function AdminPage() {
 
   const handleStockChange = async (polera: Polera, delta: number) => {
     const newStock = Math.max(0, polera.stock + delta);
+    setPoleras((prev) =>
+      prev.map((p) => (p.id === polera.id ? { ...p, stock: newStock } : p))
+    );
     await updatePolera(polera.id, { stock: newStock });
   };
 
   const handleToggleDisponible = async (polera: Polera) => {
-    await updatePolera(polera.id, { disponible: !polera.disponible });
+    const nextDisponible = !polera.disponible;
+    setPoleras((prev) =>
+      prev.map((p) =>
+        p.id === polera.id ? { ...p, disponible: nextDisponible } : p
+      )
+    );
+    await updatePolera(polera.id, { disponible: nextDisponible });
   };
 
   const handleDelete = async (polera: Polera) => {
@@ -128,7 +137,15 @@ export default function AdminPage() {
     ) {
       return;
     }
-    await deletePolera(polera);
+    try {
+      await deletePolera(polera);
+      setPoleras((prev) => prev.filter((p) => p.id !== polera.id));
+    } catch (err) {
+      console.error("Error al eliminar polera:", err);
+      alert(
+        `No se pudo eliminar: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   };
 
   const handleExportCSV = () => {
