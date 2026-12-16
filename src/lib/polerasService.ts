@@ -1,25 +1,9 @@
-import {
-  collection,
-  doc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  onSnapshot,
-  getDocs,
-  query,
-  orderBy,
-} from "firebase/firestore";
-import {
-  ref,
-  uploadBytes,
-  getDownloadURL,
-  deleteObject,
-} from "firebase/storage";
-import { db, storage, isFirebaseConfigured } from "./firebase";
+import { supabase, isSupabaseConfigured } from "./supabase";
 import { INITIAL_POLERAS } from "./seedData";
 import { Polera } from "@/types/polera";
 
-const POLERAS_COLLECTION = "poleras";
+const POLERAS_TABLE = "poleras";
+const STORAGE_BUCKET = "poleras";
 const STORAGE_KEY = "catalogo_urbano_sport_poleras_v1";
 const CHANGE_EVENT = "catalogo_poleras_changed";
 
@@ -54,25 +38,43 @@ export function subscribeToPoleras(
   onData: (poleras: Polera[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  if (isFirebaseConfigured && db) {
-    const q = query(
-      collection(db, POLERAS_COLLECTION),
-      orderBy("nombre", "asc")
-    );
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const items: Polera[] = snapshot.docs.map((d) => ({
-          ...(d.data() as Omit<Polera, "id">),
-          id: d.id,
-        }));
-        onData(items);
-      },
-      (err) => {
-        console.error("Error suscribiendo a Firestore:", err);
-        if (onError) onError(err);
+  if (isSupabaseConfigured && supabase) {
+    const client = supabase;
+    let active = true;
+
+    const fetchPoleras = async () => {
+      const { data, error } = await client
+        .from(POLERAS_TABLE)
+        .select("*")
+        .order("nombre", { ascending: true });
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Error leyendo poleras desde Supabase:", error);
+        if (onError) onError(new Error(error.message));
+        return;
       }
-    );
+      onData((data || []) as Polera[]);
+    };
+
+    fetchPoleras();
+
+    const channel = client
+      .channel("poleras-changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: POLERAS_TABLE },
+        () => {
+          fetchPoleras();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      client.removeChannel(channel);
+    };
   }
 
   const emit = () => {
@@ -98,16 +100,33 @@ export function subscribeToPoleras(
 }
 
 export async function seedInitialPolerasIfEmpty(): Promise<boolean> {
-  if (isFirebaseConfigured && db) {
-    const snap = await getDocs(collection(db, POLERAS_COLLECTION));
-    if (!snap.empty) return false;
+  if (isSupabaseConfigured && supabase) {
+    const { count, error } = await supabase
+      .from(POLERAS_TABLE)
+      .select("id", { count: "exact", head: true });
+
+    if (error) {
+      console.error("Error verificando poleras en Supabase:", error);
+      return false;
+    }
+
+    if ((count ?? 0) > 0) return false;
+
     const now = Date.now();
-    for (const item of INITIAL_POLERAS) {
-      await addDoc(collection(db, POLERAS_COLLECTION), {
-        ...item,
-        creadoEn: now,
-        actualizadoEn: now,
-      });
+    const rows = INITIAL_POLERAS.map((item, idx) => ({
+      ...item,
+      id: `polera-${idx + 1}-${now}`,
+      creadoEn: now,
+      actualizadoEn: now,
+    }));
+
+    const { error: insertError } = await supabase
+      .from(POLERAS_TABLE)
+      .insert(rows);
+
+    if (insertError) {
+      console.error("Error sembrando poleras iniciales:", insertError);
+      return false;
     }
     return true;
   }
@@ -120,17 +139,6 @@ export async function createPolera(
   data: Omit<Polera, "id" | "creadoEn" | "actualizadoEn">
 ): Promise<string> {
   const now = Date.now();
-
-  if (isFirebaseConfigured && db) {
-    const docRef = await addDoc(collection(db, POLERAS_COLLECTION), {
-      ...data,
-      creadoEn: now,
-      actualizadoEn: now,
-    });
-    return docRef.id;
-  }
-
-  const items = readFromLocalStorage();
   const id = `polera-${now}-${Math.random().toString(36).slice(2, 6)}`;
   const nueva: Polera = {
     ...data,
@@ -138,6 +146,14 @@ export async function createPolera(
     creadoEn: now,
     actualizadoEn: now,
   };
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from(POLERAS_TABLE).insert(nueva);
+    if (error) throw new Error(error.message);
+    return id;
+  }
+
+  const items = readFromLocalStorage();
   writeToLocalStorage([...items, nueva]);
   return id;
 }
@@ -146,12 +162,16 @@ export async function updatePolera(
   id: string,
   data: Partial<Omit<Polera, "id">>
 ): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    const docRef = doc(db, POLERAS_COLLECTION, id);
-    await updateDoc(docRef, {
-      ...data,
-      actualizadoEn: Date.now(),
-    });
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from(POLERAS_TABLE)
+      .update({
+        ...data,
+        actualizadoEn: Date.now(),
+      })
+      .eq("id", id);
+
+    if (error) throw new Error(error.message);
     return;
   }
 
@@ -163,16 +183,21 @@ export async function updatePolera(
 }
 
 export async function deletePolera(polera: Polera): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    // Eliminar fotos asociadas en Storage si existen
+  if (isSupabaseConfigured && supabase) {
     if (polera.fotos?.length) {
       await Promise.allSettled(
         polera.fotos
           .filter((f) => f.storagePath)
-          .map((f) => deletePoleraPhoto(f.storagePath!))
+          .map((f) => deletePoleraPhoto(f.storagePath))
       );
     }
-    await deleteDoc(doc(db, POLERAS_COLLECTION, polera.id));
+
+    const { error } = await supabase
+      .from(POLERAS_TABLE)
+      .delete()
+      .eq("id", polera.id);
+
+    if (error) throw new Error(error.message);
     return;
   }
 
@@ -242,16 +267,25 @@ export async function uploadPoleraPhoto(
   poleraId: string,
   file: File
 ): Promise<{ url: string; storagePath: string }> {
-  if (isFirebaseConfigured && storage) {
+  if (isSupabaseConfigured && supabase) {
     const compressedBlob = await compressImageToBlob(file);
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `poleras/${poleraId}/${Date.now()}-${safeName}.jpg`;
-    const storageRef = ref(storage, storagePath);
-    await uploadBytes(storageRef, compressedBlob, {
-      contentType: "image/jpeg",
-    });
-    const url = await getDownloadURL(storageRef);
-    return { url, storagePath };
+    const storagePath = `${poleraId}/${Date.now()}-${safeName}.jpg`;
+
+    const { error } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .upload(storagePath, compressedBlob, {
+        contentType: "image/jpeg",
+        upsert: false,
+      });
+
+    if (error) throw new Error(error.message);
+
+    const { data } = supabase.storage
+      .from(STORAGE_BUCKET)
+      .getPublicUrl(storagePath);
+
+    return { url: data.publicUrl, storagePath };
   }
 
   const dataUrl = await compressImageFile(file);
@@ -263,8 +297,12 @@ export async function uploadPoleraPhoto(
 
 export async function deletePoleraPhoto(storagePath?: string): Promise<void> {
   if (!storagePath) return;
-  if (isFirebaseConfigured && storage && !storagePath.startsWith("local/")) {
-    const storageRef = ref(storage, storagePath);
-    await deleteObject(storageRef);
+  if (isSupabaseConfigured && supabase && !storagePath.startsWith("local/")) {
+    const { error } = await supabase.storage
+      .from(STORAGE_BUCKET)
+      .remove([storagePath]);
+    if (error) {
+      console.error("Error eliminando foto de Supabase Storage:", error);
+    }
   }
 }

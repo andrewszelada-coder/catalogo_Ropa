@@ -2,12 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-} from "firebase/auth";
-import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   subscribeToPoleras,
   seedInitialPolerasIfEmpty,
@@ -46,16 +41,28 @@ export default function AdminPage() {
   const [editingPolera, setEditingPolera] = useState<Polera | null>(null);
 
   useEffect(() => {
-    if (isFirebaseConfigured && auth) {
-      const unsub = onAuthStateChanged(auth, (user) => {
-        const logged = Boolean(user && user.email);
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        const logged = Boolean(session?.user?.email);
         setIsLoggedIn(logged);
         setAuthLoading(false);
         if (logged) {
           seedInitialPolerasIfEmpty();
         }
       });
-      return () => unsub();
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        const logged = Boolean(session?.user?.email);
+        setIsLoggedIn(logged);
+        setAuthLoading(false);
+        if (logged) {
+          seedInitialPolerasIfEmpty();
+        }
+      });
+
+      return () => subscription.unsubscribe();
     }
 
     const saved = window.localStorage.getItem(ADMIN_SESSION_KEY) === "true";
@@ -76,12 +83,14 @@ export default function AdminPage() {
     e.preventDefault();
     setAuthError("");
 
-    if (isFirebaseConfigured && auth) {
-      try {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
-      } catch {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) {
         setAuthError(
-          "Correo o contraseña incorrectos, o el usuario no existe en Firebase Authentication."
+          "Correo o contraseña incorrectos, o el usuario no existe en Supabase Auth."
         );
       }
       return;
@@ -97,8 +106,8 @@ export default function AdminPage() {
   };
 
   const handleLogout = async () => {
-    if (isFirebaseConfigured && auth) {
-      await signOut(auth);
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
     }
     window.localStorage.removeItem(ADMIN_SESSION_KEY);
     setIsLoggedIn(false);
