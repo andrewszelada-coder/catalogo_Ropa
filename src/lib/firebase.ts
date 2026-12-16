@@ -23,7 +23,7 @@ let db: Firestore;
 let storage: FirebaseStorage;
 let auth: Auth;
 
-if (typeof window !== "undefined" || isFirebaseConfigured) {
+if (typeof window !== "undefined" && isFirebaseConfigured) {
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   db = getFirestore(app);
   storage = getStorage(app);
