@@ -89,9 +89,7 @@ export default function AdminPage() {
         password,
       });
       if (error) {
-        setAuthError(
-          "Correo o contraseña incorrectos, o el usuario no existe en Supabase Auth."
-        );
+        setAuthError(`Error de inicio de sesión: ${error.message}`);
       }
       return;
     }
