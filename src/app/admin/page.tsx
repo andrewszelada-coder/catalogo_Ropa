@@ -189,10 +189,6 @@ export default function AdminPage() {
             </p>
           </div>
 
-          <div className="mb-4 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600">
-            <strong>Acceso por defecto:</strong> {ADMIN_EMAIL} / {ADMIN_PASS}
-          </div>
-
           {authError && (
             <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-700">
               {authError}
