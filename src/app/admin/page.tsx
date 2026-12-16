@@ -3,6 +3,12 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import {
   subscribeToPoleras,
   seedInitialPolerasIfEmpty,
   updatePolera,
@@ -40,6 +46,18 @@ export default function AdminPage() {
   const [editingPolera, setEditingPolera] = useState<Polera | null>(null);
 
   useEffect(() => {
+    if (isFirebaseConfigured && auth) {
+      const unsub = onAuthStateChanged(auth, (user) => {
+        const logged = Boolean(user && user.email);
+        setIsLoggedIn(logged);
+        setAuthLoading(false);
+        if (logged) {
+          seedInitialPolerasIfEmpty();
+        }
+      });
+      return () => unsub();
+    }
+
     const saved = window.localStorage.getItem(ADMIN_SESSION_KEY) === "true";
     setIsLoggedIn(saved);
     setAuthLoading(false);
@@ -54,9 +72,21 @@ export default function AdminPage() {
     return () => unsub();
   }, [isLoggedIn]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
+
+    if (isFirebaseConfigured && auth) {
+      try {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      } catch {
+        setAuthError(
+          "Correo o contraseña incorrectos, o el usuario no existe en Firebase Authentication."
+        );
+      }
+      return;
+    }
+
     if (email.trim() === ADMIN_EMAIL && password === ADMIN_PASS) {
       window.localStorage.setItem(ADMIN_SESSION_KEY, "true");
       setIsLoggedIn(true);
@@ -66,7 +96,10 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (isFirebaseConfigured && auth) {
+      await signOut(auth);
+    }
     window.localStorage.removeItem(ADMIN_SESSION_KEY);
     setIsLoggedIn(false);
   };
