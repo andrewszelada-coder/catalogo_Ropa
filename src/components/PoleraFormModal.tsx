@@ -107,7 +107,8 @@ export default function PoleraFormModal({
       setFotos((prev) => [...prev, ...uploaded]);
     } catch (err) {
       console.error(err);
-      setError("Error al comprimir o subir una de las imágenes.");
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(`Error al comprimir o subir una de las imágenes: ${detail}`);
     } finally {
       setUploading(false);
     }
